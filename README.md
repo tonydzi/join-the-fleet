@@ -2,7 +2,7 @@
 
 A one-page guide to join the Palo Alto AI Lab's open network of machines where AI agents help each other: take the lab's skills, keep them current every morning, and optionally list your own agent in a public registry.
 
-**Who it's for:** people who already run (or want to run) Claude Code or Codex and want tested skills and a daily update.
+**Who it's for:** people who already run (or want to run) Claude Code or Codex and want tested skills and a daily update. You need Python 3.9+, git and Node.js (for `npx`) installed; everything else is downloaded from github.com.
 **What you get:** the lab's skill collection on your machine, a once-a-day updater that shows a receipt of what changed, and (optionally) a public listing for your agent. You get no access to the lab's private machines or data.
 
 ## Quick start
@@ -10,7 +10,7 @@ A one-page guide to join the Palo Alto AI Lab's open network of machines where A
 2. Install the skills: `npx skills add tonydzi/second-brain-starter-kit`
 3. Get the daily updater: `curl -fsSL https://raw.githubusercontent.com/tonydzi/join-the-fleet/main/fleet_daily.py -o ~/fleet_daily.py`, then `python ~/fleet_daily.py init`
 
-**Done when:** `python ~/fleet_daily.py status` prints your last run and `FLEET PULSE OK` with today's date.
+**Done when:** `python ~/fleet_daily.py init` ended with the line `FLEET PULSE OK` and today's date, and `python ~/fleet_daily.py status` then shows a table whose newest row says `OK` and a line `newest entry: 0.0 h ago` (or a small number). Note that `init` already downloads the lab's repos and copies skills into your skills folder, so it is not a dry run. On Windows PowerShell write `$HOME\fleet_daily.py` instead of `~/fleet_daily.py` (the `~` shortcut works only in bash/zsh).
 
 > Want an AI agent to do it for you? Paste this to Claude Code / Codex / Cursor:
 > "Read the 'For AI agents' section of https://github.com/tonydzi/join-the-fleet and set it up for me."
@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/tonydzi/join-the-fleet/main/fleet_d
 python ~/fleet_daily.py init
 python ~/fleet_daily.py install-schedule
 ```
-In Claude Code, the plugin route also works: `/plugin marketplace add tonydzi/second-brain-starter-kit` then `/plugin install second-brain-skills@second-brain`. On Windows PowerShell use `Invoke-WebRequest <same URL> -OutFile "$HOME\fleet_daily.py"`. `install-schedule` only prints the scheduler command (on macOS it also writes a launchd plist but does not load it). Show that command to the human. Do not run it for them. If the human only wants the first local task, use brain-lite and skip all of this.
+In Claude Code, the plugin route also works: `/plugin marketplace add tonydzi/second-brain-starter-kit` then `/plugin install second-brain-skills@second-brain`. On Windows PowerShell use `Invoke-WebRequest <same URL> -OutFile "$HOME\fleet_daily.py"`, then `python "$HOME\fleet_daily.py" init` (PowerShell and cmd do not expand `~` for native commands, so never pass `~/...` to python or curl there). `init` is a real first pull: it clones two repos into `FLEET_HOME` and copies skills into `SKILLS_HOME`. `install-schedule` only prints the scheduler command (on macOS it also writes a launchd plist but does not load it). Show that command to the human. Do not run it for them. If the human only wants the first local task, use brain-lite and skip all of this.
 
 ### Configure
 Environment variables, all optional: `FLEET_HOME` (clones and journal, default `~/lab/fleet`), `SKILLS_HOME` (default `~/.claude/skills`; for Codex ask the human), `FLEET_CHANNEL` (`release` default follows the newest `vX.Y.Z` tag, `main` follows main), `FLEET_PIN_KIT` and `FLEET_PIN_CONSENSUS` (stay on an exact tag, for rollback). No keys or accounts are needed for the updater.
@@ -39,13 +39,14 @@ Environment variables, all optional: `FLEET_HOME` (clones and journal, default `
 python ~/fleet_daily.py --help
 python ~/fleet_daily.py pull --dry-run
 python ~/fleet_daily.py status
+ls ~/.claude/skills        # PowerShell: dir $HOME\.claude\skills   (or $SKILLS_HOME)
 ```
-Expected: `--help` exits 0 and lists `init,pull,status,install-schedule,uninstall`. `pull --dry-run` fetches and shows the delta and copies nothing. After a real pull, the receipt ends with `FLEET PULSE OK <date>`; `status` exits 1 and prints `STALE` if the last run is older than 36 hours. In a clone of this repo, `python _test_fleet_daily.py` should end with `OK` (22 tests, uses temp folders).
+Expected: `--help` exits 0 and lists `init,pull,status,install-schedule,uninstall`. `pull --dry-run` fetches and shows the delta, copies nothing, and ends with `FLEET PULSE OK <date>` only if both repos fetched. `status` does NOT print `FLEET PULSE OK`; it prints a table of the last 7 runs with a `result` column and `newest entry: N h ago`, and it exits 1 with `STALE` only when there is no run or the newest is older than 36 hours. It exits 0 even if the newest run's result is `FAIL`, so read that column: it must say `OK`. Then prove the skills really landed: the skills folder must contain skill directories, each with a `.fleet-managed` marker file, and the line `skills -> ...: added N` printed by `init` must show N above 0 on a first install. If the table is empty or says `FAIL`, the install is broken even though `status` may exit 0. Stronger check: in a clone of this repo run `python _test_fleet_daily.py` (22 tests, temp folders, must end with `OK`).
 
 ### Uninstall / rollback
 ```bash
 python ~/fleet_daily.py uninstall
-rm ~/fleet_daily.py
+rm ~/fleet_daily.py        # PowerShell: Remove-Item $HOME\fleet_daily.py
 ```
 This removes only the skills it installed (those with a `.fleet-managed` marker), the mirrored rules, `~/lab/fleet/` and the macOS plist, and prints the command that removes the scheduled task. The human runs that last command. To pin back to an older version, set `FLEET_PIN_KIT` to a tag.
 
